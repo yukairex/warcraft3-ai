@@ -1,0 +1,85 @@
+-- Chat: player commands (-ai ...) and a little banter from the AI.
+local W = WAI
+local C = {}
+W.Chat = C
+
+local LINES = {
+  start  = { "gl hf", "glhf", "hf", "gl" },
+  attack = { "go", "push", "来了", "" },
+  defend = { "?", "...", "nice try", "" },
+  gg     = { "gg", "gg wp", "gg" },
+}
+
+local function pick(arr) return arr[W.rand(1, #arr)] end
+
+function C.react(agent, kind)
+  local lines = LINES[kind]
+  if lines == nil then return end
+  local now = W.time
+  if now - (agent.lastChat or -100) < 25 then return end
+  local s = pick(lines)
+  if s == "" then return end
+  agent.lastChat = now
+  W.say(agent, s)
+end
+
+local HELP = {
+  "-ai easy|normal|hard|insane  difficulty (APM, reaction, mistakes)",
+  "-ai style standard|rush|macro  opening / play style",
+  "-ai status   what the AI is doing",
+  "-ai debug    toggle decision log",
+  "-ai mute     toggle AI chat",
+}
+
+local function tell(p, s) DisplayTimedTextToPlayer(p, 0, 0, 12, "|cffffcc00[AI]|r " .. s) end
+
+local function status(p)
+  for i = 1, #W.agents do
+    local a = W.agents[i]
+    local apm = (W.time > 10) and math.floor(a.actions * 60 / W.time) or 0
+    tell(p, string.format("P%d %s | %s | mode %s | step %d/%d | food %d/%d | APM %d",
+      GetPlayerId(a.p) + 1, a.prof.label, a.persona.label, a.mode, a.step, #a.persona.steps,
+      W.Tracker.foodUsed(a), W.Tracker.foodCap(a), apm))
+  end
+end
+
+local function onChat()
+  local p = GetTriggerPlayer()
+  local msg = string.lower(GetEventPlayerChatString())
+  local words = {}
+  for w in string.gmatch(msg, "%S+") do words[#words + 1] = w end
+  if words[1] ~= "-ai" then return end
+  local cmd, arg = words[2], words[3]
+  if cmd == nil or cmd == "help" then
+    for i = 1, #HELP do tell(p, HELP[i]) end
+  elseif W.PROFILES[cmd] then
+    for i = 1, #W.agents do W.Human.setProfile(W.agents[i], cmd) end
+    tell(p, "difficulty: " .. cmd)
+  elseif cmd == "style" and arg and W.Orc.PERSONAS[arg] then
+    for i = 1, #W.agents do W.Brain.setPersona(W.agents[i], arg) end
+    tell(p, "style: " .. W.Orc.PERSONAS[arg].label)
+  elseif cmd == "debug" then
+    W.debug = not W.debug
+    tell(p, "debug " .. (W.debug and "on" or "off"))
+  elseif cmd == "mute" then
+    for i = 1, #W.agents do W.agents[i].muted = not W.agents[i].muted end
+    tell(p, "chat toggled")
+  elseif cmd == "status" then
+    status(p)
+  else
+    tell(p, "unknown command, try -ai help")
+  end
+end
+
+function C.init()
+  local t = CreateTrigger()
+  for i = 0, bj_MAX_PLAYERS - 1 do
+    if GetPlayerController(Player(i)) == MAP_CONTROL_USER then
+      TriggerRegisterPlayerChatEvent(t, Player(i), "-ai", false)
+    end
+  end
+  TriggerAddAction(t, function()
+    local ok, err = pcall(onChat)
+    if not ok then tell(GetTriggerPlayer(), "error: " .. tostring(err)) end
+  end)
+end

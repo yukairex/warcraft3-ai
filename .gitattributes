@@ -1,0 +1,2 @@
+*.bat text eol=crlf
+*.w3x binary
