@@ -60,6 +60,7 @@ function Br.add(p)
   W.Army.init(agent)
   agent.chatStartAt = W.randf(3, 9)
   W.agents[#W.agents + 1] = agent
+  W.log(agent, "start: persona " .. agent.personaName .. ", profile " .. agent.prof.label)
   return agent
 end
 
@@ -68,7 +69,12 @@ local function tickAgent(agent)
   W.Human.tick(agent, dt)
   W.Tracker.refresh(agent)
   if #W.Tracker.halls(agent) == 0 and #W.Army.force(agent) < 2 then
-    if not agent.saidGG then agent.saidGG = true; W.Chat.react(agent, "gg") end
+    if not agent.saidGG then
+      agent.saidGG = true
+      W.Chat.react(agent, "gg")
+      W.log(agent, "base lost, gg")
+      W.safe(agent, "logfile", function() W.LogFile.snapshot(); W.LogFile.flush() end)
+    end
   end
   if agent.chatStartAt and W.time >= agent.chatStartAt then
     agent.chatStartAt = nil
@@ -90,5 +96,6 @@ function Br.start()
     for i = 1, #W.agents do
       W.safe(W.agents[i], "tick", tickAgent, W.agents[i])
     end
+    W.safe(W.agents[1], "logfile", W.LogFile.tick)
   end)
 end

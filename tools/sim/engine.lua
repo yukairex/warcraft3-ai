@@ -10,6 +10,21 @@ bj_MAX_PLAYERS = 24
 PLAYER_NEUTRAL_AGGRESSIVE = 24
 PLAYER_NEUTRAL_PASSIVE = 27
 
+-- Preload file writing (the AI's log file): written under SIM_OUT like the
+-- game writes to CustomMapData.
+local preloadBuf = {}
+function PreloadGenClear() preloadBuf = {} end
+function PreloadGenStart() end
+function Preload(s) preloadBuf[#preloadBuf + 1] = s end
+function PreloadGenEnd(name)
+  local dir = os.getenv("SIM_OUT") or "/tmp"
+  local f = assert(io.open(dir .. "/" .. name, "w"))
+  f:write("function PreloadFiles takes nothing returns nothing\n\n\tcall PreloadStart()\n")
+  for _, l in ipairs(preloadBuf) do f:write('\tcall Preload( "' .. l .. '" )\n') end
+  f:write("\tcall PreloadEnd( 0.0 )\n\nendfunction\n")
+  f:close()
+end
+
 function FourCC(s) return string.unpack(">I4", s) end
 function GetRandomInt(a, b) return math.random(a, b) end
 function GetRandomReal(a, b) return a + (b - a) * math.random() end

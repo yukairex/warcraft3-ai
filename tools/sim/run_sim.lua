@@ -42,6 +42,7 @@ end
 E.run(seconds, function(t)
   if t % 60 == 0 then E.log("== " .. summary()) end
   if t == 300 then E.say(E.human, "-ai status") end
+  if t == 420 then E.say(E.human, "-ai save") end
 end)
 
 local cleared = 0

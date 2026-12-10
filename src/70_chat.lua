@@ -29,6 +29,7 @@ local HELP = {
   "-ai status   what the AI is doing",
   "-ai debug    toggle decision log",
   "-ai mute     toggle AI chat",
+  "-ai save     write the log file now (CustomMapData\\WarcraftAI_log.txt)",
 }
 
 local function tell(p, s) DisplayTimedTextToPlayer(p, 0, 0, 12, "|cffffcc00[AI]|r " .. s) end
@@ -50,6 +51,7 @@ local function onChat()
   for w in string.gmatch(msg, "%S+") do words[#words + 1] = w end
   if words[1] ~= "-ai" then return end
   local cmd, arg = words[2], words[3]
+  W.record("[chat P" .. (GetPlayerId(p) + 1) .. "] " .. msg)
   if cmd == nil or cmd == "help" then
     for i = 1, #HELP do tell(p, HELP[i]) end
   elseif W.PROFILES[cmd] then
@@ -66,6 +68,10 @@ local function onChat()
     tell(p, "chat toggled")
   elseif cmd == "status" then
     status(p)
+  elseif cmd == "save" then
+    W.LogFile.snapshot()
+    W.LogFile.flush()
+    tell(p, "log saved: Documents\\Warcraft III\\CustomMapData\\" .. W.LogFile.PATH)
   else
     tell(p, "unknown command, try -ai help")
   end

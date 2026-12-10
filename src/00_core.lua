@@ -137,10 +137,24 @@ function W.nearest(arr, x, y)
   return best, bd
 end
 
+-- Log file buffer: every decision and error is kept here whether or not
+-- -ai debug is on, and 85_logfile writes it to disk. Bounded so a long
+-- game can't grow it forever (the oldest lines are dropped).
+W.logLines = {}
+W.LOG_MAX = 2500
+
+function W.record(line)
+  local L = W.logLines
+  local m = math.floor(W.time / 60)
+  L[#L + 1] = string.format("[%2d:%02d] %s", m, math.floor(W.time - m * 60), line)
+  if #L > W.LOG_MAX then table.remove(L, 1) end
+end
+
 -- Messages: debug log goes only to human players, chat to all.
 function W.log(agent, msg)
+  W.record("[AI P" .. (agent and GetPlayerId(agent.p) + 1 or "-") .. "] " .. msg)
   if not W.debug then return end
-  local s = "|cff88ccff[AI " .. (agent and GetPlayerId(agent.p) or "-") .. "]|r " .. msg
+  local s = "|cff88ccff[AI P" .. (agent and GetPlayerId(agent.p) + 1 or "-") .. "]|r " .. msg
   for i = 0, bj_MAX_PLAYERS - 1 do
     if GetPlayerController(Player(i)) == MAP_CONTROL_USER then
       DisplayTimedTextToPlayer(Player(i), 0, 0, 8, s)
@@ -161,6 +175,7 @@ function W.safe(agent, what, fn, ...)
   local ok, err = pcall(fn, ...)
   if not ok then
     agent.errors = (agent.errors or 0) + 1
+    if agent.errors <= 200 then W.record("[AI error] " .. what .. ": " .. tostring(err)) end
     if agent.errors <= 20 then
       local s = "|cffff4444[AI error]|r " .. what .. ": " .. tostring(err)
       for i = 0, bj_MAX_PLAYERS - 1 do
