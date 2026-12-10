@@ -1,2 +1,3 @@
 dist/*.lua
 __pycache__/
+tools/replays/replays/
