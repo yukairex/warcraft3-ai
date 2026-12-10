@@ -114,7 +114,11 @@ local function assignIdle(agent)
   for i = 1, #ps do
     local u = ps[i]
     local r = roleOf(agent, u)
-    if r ~= "build" and GetUnitCurrentOrder(u) == 0 and not IsUnitLoaded(u) then
+    -- Peons without a role are put to work too, not only idle ones: in the
+    -- real game the starting peons mine on their own and trained peons
+    -- follow the hall's rally point into the mine, so they are never idle
+    -- and would otherwise never be counted or sent to chop wood.
+    if r ~= "build" and (r == nil or GetUnitCurrentOrder(u) == 0) and not IsUnitLoaded(u) then
       if not W.Human.look(agent, agent.baseX, agent.baseY, 1) then return end
       if E.countRole(agent, "gold") < goldSlots(agent) and r ~= "lumber" then
         if not sendGold(agent, u) then sendLumber(agent, u) end
@@ -149,8 +153,9 @@ end
 
 local function trainPeons(agent)
   local T, O = W.Tracker, W.Orc
-  -- a due build-order step that we can't afford yet beats another peon
-  if agent.upgrading or agent.saving then return end
+  -- a due build-order step that we can't afford in gold beats another peon;
+  -- when only lumber is short, more peons are how we get it
+  if agent.upgrading or agent.savingGold then return end
   local want = agent.persona.peons + 6 * (#workMines(agent) - 1)
   local have = T.count(agent, O.PEON) + T.queued(agent, O.PEON)
   if have >= want then return end

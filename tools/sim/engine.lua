@@ -462,12 +462,13 @@ end
 local function combat(u, dt)
   if (u.s.dmg or 0) <= 0 or u.loaded or u.building then return end
   local creep = u.owner == Player(PLAYER_NEUTRAL_AGGRESSIVE)
-  local t = u.target
+  local passive = u.oname == "move" or u.oname == "harvest" or u.oname == "build" or u.oname == "smart"
+  -- a harvest/build target (the gold mine) is not something to hit
+  local t = (not passive) and u.target or nil
   if t ~= nil and (t.__handle ~= "unit" or not alive(t)) then
     if u.oname == "attack" and t.__handle == "unit" then u.order, u.target = 0, nil end
     t = nil
   end
-  local passive = u.oname == "move" or u.oname == "harvest" or u.oname == "build" or u.oname == "smart"
   if t == nil and not passive then t = nearestEnemy(u, creep and 350 or 550) end
   if t == nil then return end
   if creep and dxy(t.x, t.y, u.homeX, u.homeY) > 700 then
@@ -516,6 +517,10 @@ local function stepUnit(u, dt)
         fire(EVENT_PLAYER_HERO_REVIVE_FINISH, u.owner, { unit = h })
       else
         local n = E.addUnit(u.owner, q.code, u.x, u.y - 220)
+        -- real game: the hall's rally point is the mine, new peons go mine
+        if E.realWorkers and q.code == 'opeo' and u.owner == E.ai and E.aiMine then
+          setOrder(n, "harvest", { harvest = "gold", target = E.aiMine })
+        end
         if n.s.hero and not E.gotItems then
           E.gotItems = true
           n.items[1] = { __handle = "item", tid = FourCC('stwp') }
@@ -578,11 +583,16 @@ function E.setupWorld()
   local ox, oy = E.START[1][1], E.START[1][2]
   local nx, ny = E.START[0][1], E.START[0][2]
   local neutral, creeps = Player(PLAYER_NEUTRAL_PASSIVE), Player(PLAYER_NEUTRAL_AGGRESSIVE)
-  E.addUnit(neutral, 'ngol', ox - 350, oy + 420)
   E.addUnit(neutral, 'ngol', nx + 350, ny + 420)
   E.addUnit(neutral, 'ngol', 0, 2500)
+  local aiMine = E.addUnit(neutral, 'ngol', ox - 350, oy + 420)
+  E.aiMine = aiMine
   E.addUnit(E.ai, 'ogre', ox, oy)
-  for i = 1, 5 do E.addUnit(E.ai, 'opeo', ox - 100 + i * 40, oy - 200) end
+  for i = 1, 5 do
+    local w = E.addUnit(E.ai, 'opeo', ox - 100 + i * 40, oy - 200)
+    -- real game: starting workers mine gold on their own (never idle)
+    if E.realWorkers then setOrder(w, "harvest", { harvest = "gold", target = aiMine }) end
+  end
   E.addUnit(E.human, 'etol', nx, ny)
   E.addUnit(E.human, 'etrp', nx + 400, ny - 200)
   E.addUnit(E.human, 'Edem', nx + 200, ny - 400)

@@ -3,6 +3,8 @@ local defaults, seconds, seed = arg[1], tonumber(arg[2]), tonumber(arg[3])
 math.randomseed(seed)
 dofile(defaults)
 local E = dofile((arg[0]:gsub("run_sim.lua$", "engine.lua")))
+-- SIM_IDLE_WORKERS=1: old behaviour, starting/trained peons stand idle
+E.realWorkers = os.getenv("SIM_IDLE_WORKERS") == nil
 E.setupWorld()
 for i = 4, #arg do dofile(arg[i]) end
 WAI.debug = os.getenv("SIM_QUIET") == nil

@@ -74,6 +74,13 @@ local function learnSkills(agent, h)
   end
 end
 
+-- A dead hero waiting at a working altar: production holds its gold for it.
+function Hr.wantsRevive(agent)
+  if #agent.deadHeroes == 0 then return false end
+  if W.Tracker.count(agent, W.Orc.ALTAR) == 0 then return false end
+  return W.Tracker.queued(agent, GetUnitTypeId(agent.deadHeroes[1])) == 0
+end
+
 local function revive(agent)
   local T, O = W.Tracker, W.Orc
   if #agent.deadHeroes == 0 then return end

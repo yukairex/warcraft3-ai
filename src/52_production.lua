@@ -72,6 +72,7 @@ end
 local function buildOrder(agent)
   local steps = agent.persona.steps
   agent.saving = false
+  agent.savingGold = false
   for _ = 1, 2 do
     local s = steps[agent.step]
     if s == nil then return end
@@ -83,7 +84,9 @@ local function buildOrder(agent)
       -- waiting for money is normal: hold units/peons to afford the step
       -- and don't count it as stalled. Only a step that is affordable yet
       -- keeps failing (no build site, missing requirement) gets skipped.
-      agent.saving = stepCost(s) ~= nil and not W.Tracker.canAfford(agent, s.build or s.hero or s.upgrade or s.research)
+      local c = stepCost(s)
+      agent.saving = c ~= nil and not W.Tracker.canAfford(agent, s.build or s.hero or s.upgrade or s.research)
+      agent.savingGold = agent.saving and W.Tracker.gold(agent) < c[1]
       if agent.saving then
         agent.stepSince = W.time
       elseif W.time - agent.stepSince > STEP_STALL then
@@ -108,7 +111,8 @@ end
 
 -- Pick the composition entry furthest below its share and train it.
 local function produce(agent)
-  if agent.saving then return end
+  -- a due build step or a dead hero gets the gold before more units
+  if agent.saving or W.Hero.wantsRevive(agent) then return end
   local T, O = W.Tracker, W.Orc
   local comp = agent.persona.comp
   local order = {}
