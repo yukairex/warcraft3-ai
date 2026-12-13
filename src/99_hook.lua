@@ -1,6 +1,13 @@
--- Hook: replace the melee AI start. Orc computer players get this AI; every
--- other race keeps Blizzard's script until we have a module for it.
+-- Connect every playable melee race to the shared tactics.
 local W = WAI
+
+local function startCustom(p, race, fallback)
+  local ok, err = pcall(W.Brain.add, p, race)
+  if not ok then
+    print("[AI] failed to start for player " .. (GetPlayerId(p) + 1) .. ": " .. tostring(err))
+    PickMeleeAI(p, fallback, nil, nil)
+  end
+end
 
 function MeleeStartingAI()
   for index = 0, bj_MAX_PLAYERS - 1 do
@@ -9,18 +16,13 @@ function MeleeStartingAI()
         and GetPlayerController(p) == MAP_CONTROL_COMPUTER then
       local r = GetPlayerRace(p)
       if r == RACE_ORC then
-        local ok, err = pcall(W.Brain.add, p)
-        if not ok then
-          print("[AI] failed to start for player " .. (index + 1) .. ": " .. tostring(err))
-          PickMeleeAI(p, "orc.ai", nil, nil)
-        end
+        startCustom(p, W.Orc, "orc.ai")
       elseif r == RACE_HUMAN then
-        PickMeleeAI(p, "human.ai", nil, nil)
+        startCustom(p, W.Alliance, "human.ai")
       elseif r == RACE_UNDEAD then
-        PickMeleeAI(p, "undead.ai", nil, nil)
-        RecycleGuardPosition(bj_ghoul[index])
+        startCustom(p, W.Undead, "undead.ai")
       elseif r == RACE_NIGHTELF then
-        PickMeleeAI(p, "elf.ai", nil, nil)
+        startCustom(p, W.NightElf, "elf.ai")
       end
       ShareEverythingWithTeamAI(p)
     end

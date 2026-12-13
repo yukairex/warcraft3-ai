@@ -52,9 +52,18 @@ local function scanCamps()
 end
 
 function World.refreshCamp(camp)
-  local alive = W.filter(camp.units, W.alive)
+  if camp.cleared then return end
+  local alive = {}
   local lvl = 0
-  for i = 1, #alive do lvl = lvl + GetUnitLevel(alive[i]) end
+  for _, u in ipairs(camp.units) do
+    if W.alive(u) then
+      alive[#alive + 1] = u
+      lvl = lvl + GetUnitLevel(u)
+    elseif GetUnitTypeId(u) ~= 0 then
+      camp.deaths = camp.deaths or {}
+      camp.deaths[#camp.deaths + 1] = { x = GetUnitX(u), y = GetUnitY(u) }
+    end
+  end
   camp.units = alive
   camp.level = lvl
   if #alive == 0 then

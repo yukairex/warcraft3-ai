@@ -56,27 +56,42 @@ function T.init(agent)
   end)
   newTrig(agent, EVENT_PLAYER_UNIT_CONSTRUCT_FINISH, function()
     removeFirst(agent.constructing, GetTriggerUnit())
-    W.Build.onConstructEnd(agent, GetTriggerUnit())
+    W.Build.onConstructEnd(agent, GetTriggerUnit(), true)
   end)
   newTrig(agent, EVENT_PLAYER_UNIT_CONSTRUCT_CANCEL, function()
     removeFirst(agent.constructing, GetCancelledStructure())
     W.Build.onConstructEnd(agent, GetCancelledStructure())
   end)
-  newTrig(agent, EVENT_PLAYER_UNIT_UPGRADE_START, function() agent.upgrading = true end)
-  newTrig(agent, EVENT_PLAYER_UNIT_UPGRADE_FINISH, function() agent.upgrading = false end)
-  newTrig(agent, EVENT_PLAYER_UNIT_UPGRADE_CANCEL, function() agent.upgrading = false end)
+  newTrig(agent, EVENT_PLAYER_UNIT_UPGRADE_START, function()
+    local u, O = GetTriggerUnit(), agent.raceData
+    local tid = GetUnitTypeId(u)
+    if tid == O.HALL or tid == O.STRONG or tid == O.FORT then
+      agent.upgrading, agent.upgradingHall = true, u
+    end
+  end)
+  local function finishUpgrade()
+    if GetTriggerUnit() == agent.upgradingHall then agent.upgrading, agent.upgradingHall = false, nil end
+  end
+  newTrig(agent, EVENT_PLAYER_UNIT_UPGRADE_FINISH, finishUpgrade)
+  newTrig(agent, EVENT_PLAYER_UNIT_UPGRADE_CANCEL, finishUpgrade)
   newTrig(agent, EVENT_PLAYER_UNIT_TRAIN_FINISH, function()
     local u = GetTrainedUnit()
     dequeue(queueOf(agent, GetTriggerUnit()), GetUnitTypeId(u))
     if W.isHero(u) then
       agent.heroes[#agent.heroes + 1] = u
       W.Hero.onTrained(agent, u)
+    elseif GetUnitTypeId(u) == agent.raceData.WORKER then
+      W.Economy.onTrained(agent)
     else
       W.Army.onTrained(agent, u)
     end
   end)
   newTrig(agent, EVENT_PLAYER_UNIT_TRAIN_CANCEL, function()
     dequeue(queueOf(agent, GetTriggerUnit()), GetTrainedUnitType())
+  end)
+  newTrig(agent, EVENT_PLAYER_UNIT_PICKUP_ITEM, function()
+    local u = GetTriggerUnit()
+    if W.isHero(u) then W.log(agent, "picked up " .. GetItemName(GetManipulatedItem())) end
   end)
   newTrig(agent, EVENT_PLAYER_UNIT_RESEARCH_FINISH, function()
     local r = GetResearched()
@@ -89,7 +104,7 @@ function T.init(agent)
   -- Revives run through the altar queue too, keyed by hero type.
   newTrig(agent, EVENT_PLAYER_HERO_REVIVE_FINISH, function()
     local h = GetRevivingUnit()
-    local altars = T.list(agent, W.Orc.ALTAR)
+    local altars = T.list(agent, agent.raceData.ALTAR)
     for i = 1, #altars do
       if dequeue(queueOf(agent, altars[i]), GetUnitTypeId(h)) then break end
     end
@@ -97,14 +112,18 @@ function T.init(agent)
   end)
   newTrig(agent, EVENT_PLAYER_HERO_REVIVE_CANCEL, function()
     local h = GetRevivingUnit()
-    local altars = T.list(agent, W.Orc.ALTAR)
+    local altars = T.list(agent, agent.raceData.ALTAR)
     for i = 1, #altars do
       if dequeue(queueOf(agent, altars[i]), GetUnitTypeId(h)) then break end
     end
   end)
   newTrig(agent, EVENT_PLAYER_UNIT_DEATH, function()
     local u = GetDyingUnit()
+    W.Army.onDeath(agent, u)
+    W.Economy.onDeath(agent, u)
+    agent.salveUntil[GetHandleId(u)] = nil
     agent.queues[GetHandleId(u)] = nil
+    if u == agent.upgradingHall then agent.upgrading, agent.upgradingHall = false, nil end
     removeFirst(agent.constructing, u)
     W.Build.onConstructEnd(agent, u)
     if W.isHero(u) then W.Hero.onDeath(agent, u) end
@@ -179,14 +198,14 @@ end
 
 -- Hall tier: 1 great hall, 2 stronghold, 3 fortress.
 function T.tier(agent)
-  local O = W.Orc
+  local O = agent.raceData
   if T.count(agent, O.FORT) > 0 then return 3 end
   if T.count(agent, O.STRONG) > 0 then return 2 end
   return 1
 end
 
 function T.halls(agent)
-  local O = W.Orc
+  local O = agent.raceData
   local out = {}
   local ids = { O.HALL, O.STRONG, O.FORT }
   for k = 1, 3 do
@@ -204,17 +223,24 @@ function T.foodCap(agent) return GetPlayerState(agent.p, PLAYER_STATE_RESOURCE_F
 -- Resources minus what is already promised to orders not yet paid for
 -- (a peon walking to a build site has not been charged yet).
 function T.canAfford(agent, tid)
-  local c = W.Orc.COST[tid]
+  local race = agent.raceData
+  local c = race.COST[tid]
   if c == nil then return true end
+  local further = race.RESEARCH_NEXT and race.RESEARCH_NEXT[tid]
+  if further and ((agent.researched[tid] or 0) > 0 or T.queued(agent, tid) > 0) then c = further end
+  if race.TRAINER[tid] == race.ALTAR
+      and GetPlayerState(agent.p, PLAYER_STATE_RESOURCE_HERO_TOKENS) > 0 then
+    return true
+  end
   local g = T.gold(agent) - (agent.reservedGold or 0)
   local l = T.lumber(agent) - (agent.reservedLumber or 0)
   return g >= c[1] and l >= c[2]
 end
 
 function T.hasFood(agent, tid)
-  local c = W.Orc.COST[tid]
+  local c = agent.raceData.COST[tid]
   if c == nil then return true end
-  return T.foodUsed(agent) + c[3] <= T.foodCap(agent)
+  return T.foodUsed(agent) + c[3] <= math.min(T.foodCap(agent), agent.foodLimit or 100)
 end
 
 -- Rough fighting value: Lanchester-ish sqrt(hp * dps), heroes boosted for

@@ -31,6 +31,10 @@ O.DOCTOR    = id('odoc')
 O.TAUREN    = id('otau')
 
 O.BM = id('Obla'); O.FS = id('Ofar'); O.TC = id('Otch'); O.SH = id('Oshd')
+O.WORKER, O.SUPPLY, O.SHOP = O.PEON, O.BURROW, O.LOUNGE
+O.HEROES = { O.BM, O.FS, O.SH, O.TC }
+O.PRODUCTION = { O.BARRACKS, O.BEAST, O.LODGE }
+O.EXTRA_PRODUCTION = O.BEAST
 
 -- gold, lumber, food
 O.COST = {
@@ -63,11 +67,17 @@ O.TRAINER = {
 
 -- Units that need tier 2 (stronghold) before their building can exist.
 O.NEEDS_T2 = { [O.BEAST] = true, [O.LODGE] = true, [O.TOTEM] = true }
+O.PREREQUISITE = { [O.KODO] = O.WARMILL, [O.HUNTER] = O.WARMILL }
 
+O.BLADE_SKILLS = {
+  windwalk = { 'AOwk', 'AOcr', 'AOwk', 'AOcr', 'AOwk', 'AOww', 'AOcr', 'AOmi', 'AOmi', 'AOmi' },
+  mirror = { 'AOmi', 'AOcr', 'AOmi', 'AOcr', 'AOmi', 'AOww', 'AOcr', 'AOwk', 'AOwk', 'AOwk' },
+  critical = { 'AOcr', 'AOwk', 'AOwk', 'AOcr', 'AOwk', 'AOww', 'AOcr', 'AOmi', 'AOmi', 'AOmi' },
+}
 O.SKILLS = {
-  [O.BM] = { 'AOwk', 'AOcr', 'AOwk', 'AOcr', 'AOwk', 'AOww', 'AOcr', 'AOmi', 'AOmi', 'AOmi' },
+  [O.BM] = O.BLADE_SKILLS.windwalk,
   [O.FS] = { 'AOsf', 'AOcl', 'AOsf', 'AOcl', 'AOsf', 'AOeq', 'AOcl', 'AOfs', 'AOfs', 'AOfs' },
-  [O.SH] = { 'AOhw', 'AOhx', 'AOhw', 'AOhx', 'AOhw', 'AOvd', 'AOhx', 'AOsw', 'AOsw', 'AOsw' },
+  [O.SH] = { 'AOhx', 'AOhw', 'AOhw', 'AOhx', 'AOhw', 'AOvd', 'AOhx', 'AOsw', 'AOsw', 'AOsw' },
   [O.TC] = { 'AOsh', 'AOws', 'AOsh', 'AOae', 'AOsh', 'AOre', 'AOws', 'AOae', 'AOws', 'AOae' },
 }
 
@@ -76,65 +86,93 @@ O.SKILLS = {
 --   upgrade = hall tier                    research = tech code
 -- After the list is done the macro loop takes over (supply, production, tech).
 O.PERSONAS = {
-  -- BM wind-walk harass on wisps, grunts into tier 2 raiders + shamans,
-  -- Shadow Hunter second. The bread-and-butter ladder orc vs NE.
+  -- A few Grunts into quick tech, Shadow Hunter, Raiders and Kodos.
   standard = {
-    label = "Blademaster harass",
-    peons = 18,
+    label = "Blademaster / quick tech",
+    peons = 14,
+    firstHeroes = { { O.BM, 1 } },
+    bladeSkills = { { "windwalk", 29 }, { "mirror", 12 }, { "critical", 5 } },
+    openingUnit = O.GRUNT, openingLimit = 3, expandAfter = 480,
     steps = {
       { food = 5,  build = O.ALTAR, n = 1 },
+      { food = 6,  build = O.BURROW, n = 1 },
       { food = 7,  build = O.BARRACKS, n = 1 },
-      { food = 8,  build = O.BURROW, n = 1 },
-      { food = 9,  hero = O.BM, n = 1 },
+      { hero = O.BM, n = 1 },
       { food = 14, build = O.BURROW, n = 2 },
-      { food = 18, build = O.LOUNGE, n = 1 },
-      { food = 26, upgrade = O.STRONG },
-      { food = 30, build = O.BEAST, n = 1 },
-      { food = 32, hero = O.SH, n = 2 },
-      { food = 36, build = O.LODGE, n = 1 },
-      { food = 40, research = id('Roen') },
+      { food = 13, build = O.LOUNGE, n = 1 },
+      { food = 21, upgrade = O.STRONG },
+      { hero = O.SH, n = 2, support = O.BEAST },
+      { research = id('Roen') },
+      { build = O.WARMILL, n = 1 },
     },
-    comp = { { O.GRUNT, 6 }, { O.RAIDER, 5 }, { O.SHAMAN, 2 }, { O.HUNTER, 2 } },
-    harass = true, attackFood = 40, retreatRatio = 0.65,
+    comp = { { O.GRUNT, 3 }, { O.RAIDER, 3 }, { O.KODO, 1 } },
+    harass = true, attackFood = 30, retreatRatio = 0.65,
   },
-  -- Two barracks, BM + grunts hit at ~5 minutes and keep the pressure on.
+  -- Headhunters are the army core. Add caster support before a late Kodo.
+  hunters = {
+    label = "Headhunters / Shamans",
+    peons = 14,
+    firstHeroes = { { O.BM, 7 }, { O.FS, 2 } },
+    bladeSkills = { { "mirror", 1 } },
+    openingUnit = O.HUNTER, openingLimit = 5, expandAfter = 720,
+    steps = {
+      { food = 5, build = O.ALTAR, n = 1 },
+      { food = 6, build = O.BURROW, n = 1 },
+      { food = 7, build = O.BARRACKS, n = 1 },
+      { build = O.WARMILL, n = 1 },
+      { hero = O.BM, n = 1 },
+      { food = 14, build = O.BURROW, n = 2 },
+      { food = 18, upgrade = O.STRONG },
+      { build = O.LOUNGE, n = 1 },
+      { hero = O.SH, n = 2, support = O.LODGE },
+      { food = 42, build = O.BEAST, n = 1 },
+    },
+    comp = { { O.HUNTER, 5 }, { O.SHAMAN, 2 }, { O.KODO, 1 } },
+    harass = false, attackFood = 30, retreatRatio = 0.68,
+  },
+  -- Manual option for the original two-Barracks pressure.
   rush = {
     label = "Grunt rush",
     peons = 13,
+    firstHeroes = { { O.BM, 1 } },
+    openingUnit = O.GRUNT,
     steps = {
       { food = 5,  build = O.ALTAR, n = 1 },
-      { food = 5,  build = O.BARRACKS, n = 1 },
-      { food = 7,  build = O.BURROW, n = 1 },
-      { food = 8,  hero = O.BM, n = 1 },
-      { food = 10, build = O.BARRACKS, n = 2 },
+      { food = 6,  build = O.BURROW, n = 1 },
+      { food = 7,  build = O.BARRACKS, n = 1 },
+      { hero = O.BM, n = 1 },
       { food = 13, build = O.BURROW, n = 2 },
+      { food = 15, build = O.BARRACKS, n = 2 },
       { food = 18, build = O.LOUNGE, n = 1 },
+      { food = 24, build = O.WARMILL, n = 1 },
     },
-    comp = { { O.GRUNT, 12 }, { O.HUNTER, 3 } },
+    comp = { { O.GRUNT, 5 }, { O.HUNTER, 1 } },
     harass = false, attackFood = 20, retreatRatio = 0.5,
   },
-  -- Far Seer wolves creep hard, Tauren Chieftain second, slower and greedier.
+  -- Far Seer and wolves lead Grunts into Raider and Ensnare play.
   macro = {
-    label = "Far Seer creep / Tauren Chieftain",
-    peons = 20,
+    label = "Far Seer / Raiders",
+    peons = 14,
+    firstHeroes = { { O.FS, 1 } },
+    openingUnit = O.GRUNT, openingLimit = 4, expandAfter = 420,
     steps = {
       { food = 5,  build = O.ALTAR, n = 1 },
+      { food = 6,  build = O.BURROW, n = 1 },
       { food = 7,  build = O.BARRACKS, n = 1 },
-      { food = 8,  build = O.BURROW, n = 1 },
-      { food = 9,  hero = O.FS, n = 1 },
+      { hero = O.FS, n = 1 },
       { food = 14, build = O.BURROW, n = 2 },
       { food = 16, build = O.LOUNGE, n = 1 },
       { food = 22, upgrade = O.STRONG },
-      { food = 26, hero = O.TC, n = 2 },
-      { food = 28, build = O.BEAST, n = 1 },
-      { food = 32, build = O.LODGE, n = 1 },
-      { food = 38, research = id('Roen') },
+      { hero = O.SH, n = 2, support = O.BEAST },
+      { research = id('Roen') },
+      { food = 38, build = O.WARMILL, n = 1 },
     },
-    comp = { { O.GRUNT, 5 }, { O.HUNTER, 3 }, { O.RAIDER, 4 }, { O.SHAMAN, 3 } },
-    harass = false, attackFood = 40, retreatRatio = 0.7,
+    comp = { { O.GRUNT, 4 }, { O.RAIDER, 4 }, { O.KODO, 1 } },
+    harass = false, attackFood = 33, retreatRatio = 0.7,
   },
 }
-O.PERSONA_ORDER = { "standard", "rush", "macro" }
+-- Counts from 59 Echo Isles Orc vs Night Elf ladder replays.
+O.PERSONA_WEIGHTS = { { "standard", 46 }, { "hunters", 9 }, { "macro", 4 } }
 
 -- Shop items: id, gold, uses
 O.ITEM_TP      = id('stwp')

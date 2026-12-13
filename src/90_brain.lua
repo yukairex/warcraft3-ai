@@ -12,23 +12,47 @@ local function lobbyProfile(p)
   return "normal"
 end
 
+function Br.pickWeighted(options)
+  local total = 0
+  for i = 1, #options do total = total + options[i][2] end
+  local roll = W.rand(1, total)
+  for i = 1, #options do
+    roll = roll - options[i][2]
+    if roll <= 0 then return options[i][1] end
+  end
+end
+
 function Br.setPersona(agent, name)
-  agent.persona = W.Orc.PERSONAS[name]
+  agent.persona = agent.raceData.PERSONAS[name]
   agent.personaName = name
+  agent.firstHero = Br.pickWeighted(agent.persona.firstHeroes)
+  agent.secondHero, agent.secondHeroStep = nil, nil
+  for i, step in ipairs(agent.persona.steps) do
+    if step.hero and step.n == 2 then
+      agent.secondHero = step.alternatives and Br.pickWeighted(step.alternatives) or step.hero
+      agent.secondHeroStep = i
+      break
+    end
+  end
+  local variants = agent.persona.bladeSkills
+  agent.bladeSkill = variants and Br.pickWeighted(variants) or "windwalk"
+  local heroPlans = agent.persona.heroPlans and agent.persona.heroPlans[agent.firstHero]
+  agent.firstHeroPlan = heroPlans and Br.pickWeighted(heroPlans) or nil
   if agent.step > #agent.persona.steps + 1 then agent.step = #agent.persona.steps + 1 end
 end
 
 local function findHall(agent)
+  local race = agent.raceData
   local halls = W.filter(W.unitsOf(agent.p), function(u)
     local t = GetUnitTypeId(u)
-    return t == W.Orc.HALL or t == W.Orc.STRONG or t == W.Orc.FORT
+    return t == race.HALL or t == race.STRONG or t == race.FORT
   end)
   return W.nearest(halls, agent.baseX, agent.baseY)
 end
 
-function Br.add(p)
+function Br.add(p, raceData)
   W.World.scan()
-  local agent = { p = p, enemies = {}, errors = 0, muted = false }
+  local agent = { p = p, raceData = raceData or W.Orc, enemies = {}, errors = 0, muted = false }
   for i = 0, bj_MAX_PLAYERS - 1 do
     local q = Player(i)
     if q ~= p and GetPlayerSlotState(q) == PLAYER_SLOT_STATE_PLAYING and IsPlayerEnemy(p, q) then
@@ -39,6 +63,11 @@ function Br.add(p)
   agent.hall = findHall(agent)
   if agent.hall then agent.baseX, agent.baseY = GetUnitX(agent.hall), GetUnitY(agent.hall) end
   local mine = W.World.nearestMine(agent.baseX, agent.baseY)
+  if agent.raceData == W.Undead then
+    local owned = W.filter(W.unitsOf(p), function(u) return W.alive(u) and GetUnitTypeId(u) == W.Undead.MINE end)
+    local u = W.nearest(owned, agent.baseX, agent.baseY)
+    if u then mine = {u = u, x = GetUnitX(u), y = GetUnitY(u)} end
+  end
   agent.mine = mine and mine.u
   agent.mineX, agent.mineY = mine and mine.x or agent.baseX, mine and mine.y or agent.baseY
   -- the opponent's start: a 1v1 map has two, and every player knows both
@@ -48,9 +77,8 @@ function Br.add(p)
     agent.enemyX, agent.enemyY = 0, 0
   end
 
-  local order = W.Orc.PERSONA_ORDER
   agent.step = 1
-  Br.setPersona(agent, order[W.rand(1, #order)])
+  Br.setPersona(agent, Br.pickWeighted(agent.raceData.PERSONA_WEIGHTS))
   W.Human.init(agent, lobbyProfile(p))
   W.Tracker.init(agent)
   W.Build.init(agent)
@@ -60,7 +88,10 @@ function Br.add(p)
   W.Army.init(agent)
   agent.chatStartAt = W.randf(3, 9)
   W.agents[#W.agents + 1] = agent
-  W.log(agent, "start: persona " .. agent.personaName .. ", profile " .. agent.prof.label)
+  local first = GetObjectName(agent.firstHero)
+  if agent.firstHero == W.Orc.BM then first = first .. " " .. agent.bladeSkill end
+  if agent.firstHeroPlan then first = first .. " (" .. GetObjectName(FourCC(agent.firstHeroPlan[1])) .. ")" end
+  W.log(agent, "start: persona " .. agent.personaName .. ", first hero " .. first .. ", profile " .. agent.prof.label)
   return agent
 end
 
@@ -81,10 +112,20 @@ local function tickAgent(agent)
     if W.chance(0.8) then W.Chat.react(agent, "start") end
   end
   W.safe(agent, "build", W.Build.tick, agent)
-  W.safe(agent, "economy", W.Economy.tick, agent)
-  W.safe(agent, "production", W.Production.tick, agent)
-  W.safe(agent, "hero", W.Hero.tick, agent)
-  W.safe(agent, "army", W.Army.tick, agent)
+  local earlyArmy = agent.raceData == W.Alliance or agent.inCombat or agent.mode == "retreat" or agent.mode == "defend"
+  if earlyArmy then W.safe(agent, "army", W.Army.tick, agent) end
+  if agent.raceData == W.Alliance then
+    -- Give combat and macro first use of the budget. Repeated worker
+    -- corrections can otherwise leave Easy with fewer than two actions.
+    W.safe(agent, "production", W.Production.tick, agent)
+    W.safe(agent, "hero", W.Hero.tick, agent)
+    W.safe(agent, "economy", W.Economy.tick, agent)
+  else
+    W.safe(agent, "economy", W.Economy.tick, agent)
+    W.safe(agent, "production", W.Production.tick, agent)
+    W.safe(agent, "hero", W.Hero.tick, agent)
+  end
+  if not earlyArmy then W.safe(agent, "army", W.Army.tick, agent) end
 end
 
 function Br.start()

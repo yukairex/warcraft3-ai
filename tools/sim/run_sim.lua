@@ -9,7 +9,7 @@ E.setupWorld()
 for i = 4, #arg do dofile(arg[i]) end
 WAI.debug = os.getenv("SIM_QUIET") == nil
 if os.getenv("SIM_PERSONA") then
-  WAI.Orc.PERSONA_ORDER = { os.getenv("SIM_PERSONA") }
+  WAI.Orc.PERSONA_WEIGHTS = { { os.getenv("SIM_PERSONA"), 1 } }
 end
 if os.getenv("SIM_DIFF") == "insane" then E.difficulty = AI_DIFFICULTY_INSANE end
 if os.getenv("SIM_DIFF") == "easy" then E.difficulty = AI_DIFFICULTY_NEWBIE end
