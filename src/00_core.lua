@@ -13,7 +13,7 @@ if FourCC == nil then
   FourCC = function(s) return string.unpack(">I4", s) end
 end
 
-W.VERSION = "0.2.8"
+W.VERSION = "0.2.9"
 W.TICK = 0.25          -- brain tick, seconds
 W.time = 0.0           -- game time since AI start, advanced by the brain
 W.debug = false

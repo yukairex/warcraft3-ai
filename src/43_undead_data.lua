@@ -16,7 +16,7 @@ U.ITEM_TP, U.ITEM_HEAL = id('stwp'), id('phea')
 U.HEROES = { U.DK, U.LICH }
 U.PRODUCTION, U.EXTRA_PRODUCTION = { U.CRYPT, U.SLAUGHTER }, U.SLAUGHTER
 U.RELEASE_BUILDER = true
-U.WOOD_TARGET = 3
+U.WOOD_TARGET = 5
 U.SUPPLY_BUFFER = 4
 
 U.COST = {
@@ -42,7 +42,7 @@ U.NEEDS_T2 = { [U.SLAUGHTER] = true }
 U.PREREQUISITE = { [U.FIEND] = U.GRAVEYARD }
 U.SKILLS = {
   [U.DK] = { 'AUdc', 'AUau', 'AUdc', 'AUau', 'AUdc', 'AUan', 'AUau', 'AUdp', 'AUdp', 'AUdp' },
-  [U.LICH] = { 'AUfn', 'AUfa', 'AUfn', 'AUfa', 'AUfn', 'AUdd', 'AUfa', 'AUdr', 'AUdr', 'AUdr' },
+  [U.LICH] = { 'AUfn', 'AUfu', 'AUfn', 'AUfu', 'AUfn', 'AUdd', 'AUfu', 'AUdr', 'AUdr', 'AUdr' },
 }
 U.PERSONAS = {
   ghouls = {

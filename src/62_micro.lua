@@ -140,7 +140,7 @@ local function heroSpells(agent, h, allies, enemies)
     end
   elseif tid == N.POTM then
     if GetUnitAbilityLevel(h, AB.SEARING) > 0 and agent.searingHero ~= h
-        and IssueImmediateOrder(h, "flamingarrows") then
+        and IssueImmediateOrder(h, "flamingarrowson") then
       agent.searingHero = h
       return true
     end

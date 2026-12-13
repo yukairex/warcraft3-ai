@@ -330,7 +330,9 @@ function B.hauntMine(agent, m)
   if not W.Tracker.canAfford(agent, tid) then return false end
   local worker = W.Economy.findBuilder(agent, m.x, m.y)
   if not worker or not W.Human.act(agent, 2) then return false end
-  if not IssueTargetOrderById(worker, tid, m.u) then return false, "no site" end
+  -- Haunting is a build order on the mine; try the mine as target, then its spot.
+  if not IssueTargetOrderById(worker, tid, m.u)
+      and not IssueBuildOrderById(worker, tid, m.x, m.y) then return false, "no site" end
   W.Economy.markBuilder(agent, worker)
   agent.buildJobs[#agent.buildJobs + 1] = { tid = tid, peon = worker, x = m.x, y = m.y, t = W.time, expansion = true }
   reserve(agent, tid, 1)

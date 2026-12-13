@@ -42,9 +42,19 @@ local function trainAt(agent, tid)
   return false
 end
 
+-- Heroes owned (alive or dead) plus new heroes in training. A queued
+-- revive is the same hero again, so a type we already own isn't counted twice.
 local function heroCount(agent)
   local n = #agent.heroes
-  for _, tid in ipairs(agent.raceData.HEROES) do n = n + W.Tracker.queued(agent, tid) end
+  for _, tid in ipairs(agent.raceData.HEROES) do
+    local q = W.Tracker.queued(agent, tid)
+    if q > 0 then
+      for i = 1, #agent.heroes do
+        if GetUnitTypeId(agent.heroes[i]) == tid then q = q - 1 end
+      end
+      n = n + math.max(0, q)
+    end
+  end
   return n
 end
 
@@ -91,6 +101,7 @@ local function buildOrder(agent)
   local steps = agent.persona.steps
   agent.saving = false
   agent.savingGold = false
+  agent.savingCost = nil
   for _ = 1, 2 do
     local s = steps[agent.step]
     if s == nil then return end
@@ -103,7 +114,7 @@ local function buildOrder(agent)
       agent.stepSince = W.time
       return
     end
-    local tid = s.build or (s.hero and (s.n == 1 and agent.firstHero or agent.secondHero))
+    local tid = s.build or (s.hero and ((s.n or 1) == 1 and agent.firstHero or agent.secondHero))
       or s.hero or s.upgrade or s.research
     if s.fallback and tid == agent.firstHero then tid = s.fallback end
     local ready, pending = runStep(agent, s, tid)
@@ -118,6 +129,7 @@ local function buildOrder(agent)
       local c = O.COST[target]
       agent.saving = c ~= nil and not T.canAfford(agent, target)
       agent.savingGold = agent.saving and T.gold(agent) - agent.reservedGold < c[1]
+      agent.savingCost = agent.saving and c or nil
       if agent.saving then
         agent.stepSince = W.time
       elseif W.time - agent.stepSince > STEP_STALL then
@@ -145,6 +157,7 @@ local function supply(agent)
   end
   agent.saving = true
   agent.savingGold = T.gold(agent) - agent.reservedGold < O.COST[O.SUPPLY][1]
+  agent.savingCost = O.COST[O.SUPPLY]
   return true
 end
 
@@ -164,7 +177,14 @@ end
 -- Pick the composition entry furthest below its share and train it.
 local function produce(agent)
   -- a due build step or a dead hero gets the gold before more units
-  if agent.saving or W.Hero.wantsRevive(agent) then return end
+  if W.Hero.wantsRevive(agent) then return end
+  -- Saving for gold holds all units. Saving only for lumber still lets units
+  -- that cost no lumber through, as long as the step's gold stays covered.
+  local keep = nil
+  if agent.saving then
+    if agent.savingGold or not agent.savingCost then return end
+    keep = agent.savingCost
+  end
   local T, O = W.Tracker, agent.raceData
   if O == W.Orc and agent.mode == "assemble" and W.time - (agent.assemblyStarted or W.time) >= 20
       and T.foodUsed(agent) >= 76 then return end
@@ -214,10 +234,15 @@ local function produce(agent)
     local tid = order[i].tid
     -- an idle building may fill in, but not run more than a round ahead
     if order[i].k > order[1].k + 1.0 then return end
-    if not T.canAfford(agent, tid) then return end
-    if trainAt(agent, tid) then
-      if order[i].reinforcement then W.log(agent, "reinforcing during upgrade: " .. GetObjectName(tid)) end
-      return
+    -- while the step waits on lumber, units that need lumber stand aside
+    local skip = keep and O.COST[tid][2] > 0
+    if not skip then
+      if not T.canAfford(agent, tid) then return end
+      if keep and not canSpendAndReserve(agent, O.COST[tid], keep[1], 0) then return end
+      if trainAt(agent, tid) then
+        if order[i].reinforcement then W.log(agent, "reinforcing during upgrade: " .. GetObjectName(tid)) end
+        return
+      end
     end
   end
 end
@@ -391,6 +416,13 @@ function P.tick(agent)
       agent.foodLimit = 100
       W.log(agent, "breaking 80 food for a major battle")
     end
+  end
+  -- With a big bank there is nothing left to save for: upkeep costs less
+  -- than gold that is never spent.
+  if agent.foodLimit == 80 and T.foodUsed(agent) >= 74 and #W.Economy.workMines(agent) >= 2
+      and T.gold(agent) - agent.reservedGold >= 2000 and T.lumber(agent) - agent.reservedLumber >= 300 then
+    agent.foodLimit = 100
+    W.log(agent, "breaking 80 food, gold is piling up")
   end
   -- An available altar and population are enough to start the first hero,
   -- even while the rest of the opening is waiting on a building.

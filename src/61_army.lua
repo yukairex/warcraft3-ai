@@ -14,6 +14,7 @@ local REJOIN_DELAY = 5
 local RAID_CLEAR_DELAY = 3
 local ACOLYTE = FourCC('uaco')
 A.REJOIN_HEALTH = 0.65
+local RAID_HOLD = 30     -- seconds the army waits on the home route after a raid
 
 function A.init(agent)
   agent.mode = "gather"
@@ -565,7 +566,15 @@ local function holdRaidRoute(agent, plan)
   if not plan.rallyX then
     local x, y = W.toward(agent.baseX, agent.baseY, plan.x, plan.y, 500)
     plan.rallyX, plan.rallyY = rallySite(x, y)
+    plan.holdUntil = W.time + RAID_HOLD
     W.log(agent, "raid over, regrouping by the defended base")
+  end
+  -- Holding is a short pause, not a new state: once it runs out, drop the
+  -- plan so the normal recover/creep/harass/attack logic takes over again.
+  if W.time >= (plan.holdUntil or 0) then
+    agent.raidPlan = nil
+    W.log(agent, "raid over, back to normal play")
+    return
   end
   setMode(agent, "gather", "holding the home route")
 end
@@ -577,7 +586,8 @@ local function resumeAfterRaid(agent, army, force, hero, fx, fy)
     return
   end
 
-  local injured = W.hpPct(hero) < 0.68 or next(agent.pulled) ~= nil
+  local heroHurt = W.hpPct(hero) < 0.68
+  local injured = heroHurt or next(agent.pulled) ~= nil
   if injured and (not plan.healUntil or W.time < plan.healUntil) then
     if not plan.healUntil then
       plan.healUntil = W.time + 20
@@ -591,7 +601,9 @@ local function resumeAfterRaid(agent, army, force, hero, fx, fy)
   local visible = W.Tracker.powerOf(threats(agent.enemySeen))
   local enemyPower = W.time - plan.seenAt <= 45 and math.max(plan.power, visible) or visible
   local combatArmy = W.filter(army, function(u) return A.isArmyMember(agent, u) end)
-  local ready = not injured and foodOf(army) >= agent.persona.attackFood
+  -- After the heal window only the hero's health gates a new push: pulled
+  -- troops are brought back by the assembly's own care rally.
+  local ready = not heroHurt and foodOf(army) >= agent.persona.attackFood
     and W.Tracker.powerOf(combatArmy) >= enemyPower * 1.35
   if ready and plan.pushing then
     startAssembly(agent, fx, fy, "raid over, resuming the attack")

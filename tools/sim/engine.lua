@@ -543,6 +543,7 @@ function IssueImmediateOrder(u, name)
     return true
   end
   return name == "bloodluston" or name == "healon" or name == "slowon" or name == "replenishlifeon"
+    or name == "flamingarrowson"
 end
 
 local function canPay(p, code)

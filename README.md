@@ -2,19 +2,19 @@
 
 一个打法像真人的电脑对手。官方 AI 弱在操作和套路固定，这个 AI 的设计目标是：
 
-- **开局库 + 风格人格**：每局随机一种流派（剑圣骚扰 / 步兵 Rush / 先知打野牛头人），不再每局一个样。
+- **开局库 + 风格人格**：四个种族各有几套流派，每局按权重随机一种（兽族：剑圣快科技 / 猎头萨满 / 先知狼骑；暗夜：熊鹿 / 女猎手 / 弓箭手转角鹰；人族：火枪法师 / 速开矿 / 山丘转空军；亡灵：死亡骑士食尸鬼蜘蛛），不再每局一个样。
 - **真人式操作**：集火、残血后撤、英雄喝药、剑圣疾风步杀小精灵、萨满嗜血、狼骑诱捕、打不过回城卷轴回家、拉农民进地洞。
 - **拟人限制**：APM 上限、反应延迟、视角注意力（在前线打架时家里的建筑会慢）、打架时偶尔忘记补兵、闲置农民发现得慢。难度调的是这些，**不作弊、不开图**（只用自己视野内能看到的信息）。
 - **会打野、会分矿、会防守、会进攻、会撤退**。
 
-当前范围：**兽族 AI，Echo Isles**（W3Champions 天梯版）。其他种族的电脑仍使用官方 AI。
+当前范围：**四族 AI（兽族、暗夜、人族、亡灵），Echo Isles**（W3Champions 天梯版）。
 
 ## 在 Windows 上运行
 
 1. 把这个仓库拉到 Windows（`git pull`），双击 `install.bat`。
    它会把 `dist\*.w3x` 复制到 `文档\Warcraft III\Maps\AI\`。
 2. 游戏里：**自定义游戏 → 创建游戏 → Maps/AI → EchoIsles_AI**。
-3. 对手槽位设为 **电脑**，种族选 **兽族**（或随机）；你自己选暗夜。
+3. 对手槽位设为 **电脑**，种族任选（或随机）。
 4. 开始。
 
 `install.bat play` 会尝试直接启动游戏并载入地图（`-launch -loadfile`）；如果你的游戏版本不支持这个参数，就手动开。
@@ -35,7 +35,9 @@
 ```
 -ai help                     命令列表
 -ai easy|normal|hard|insane  难度
--ai style standard|rush|macro 流派：剑圣骚扰 / 步兵Rush / 先知打野+牛头人
+-ai style <流派>             换流派（-ai help 列出当前种族可用的流派）
+                             兽族 standard|hunters|macro|rush，暗夜 bears|hunts|archers，
+                             人族 rifles|expand|mountain，亡灵 ghouls
 -ai status                   AI 当前在干什么（流派、模式、开局进度、人口、实际APM）
 -ai debug                    显示 AI 的决策日志（造什么、打哪个野、为什么撤退）
 -ai mute                     关掉 AI 打字
@@ -77,6 +79,9 @@ src/                 AI 源码（Lua 5.3，按文件名顺序打包）
   20_world           地图知识：金矿、野点、商店、树
   30_tracker         己方单位/生产队列追踪、敌方建筑记忆（只记看到过的）
   40_orc_data        兽族数据：单位、造价、开局流派、英雄加点
+  41_night_elf_data  暗夜数据（同上）
+  42_human_data      人族数据（同上）
+  43_undead_data     亡灵数据（同上）
   50_build           建筑选址与建造任务（含分矿选址）
   51_economy         农民：采金/砍木、多矿、地洞避难
   52_production      开局执行、人口、按比例出兵、分矿、后续科技
@@ -86,7 +91,7 @@ src/                 AI 源码（Lua 5.3，按文件名顺序打包）
   70_chat            聊天命令与 AI 打字
   85_logfile         日志文件：决策、报错、状态快照写到 CustomMapData
   90_brain           每 0.25s 一次的主循环
-  99_hook            替换 MeleeStartingAI：兽族电脑用本 AI
+  99_hook            替换 MeleeStartingAI：四族电脑都用本 AI
 maps/base/           原版地图（W3Champions 天梯版，Lua 脚本）
 dist/                构建产物 <Map>_AI.w3x
 tools/
